@@ -32,42 +32,6 @@ std::string ToString(const Address& a) {
            std::to_string(a.port);
 }
 
-// ============================================================================
-// EXERCISE 2: talk to the operating system
-//
-// These are the same system calls on your laptop and on Android. Read `man 7 udp`, `man 7 ip`,
-// `man 2 bind`, `man 2 sendto` and `man 2 recvfrom` as you go.
-//
-// Open:
-//   1. socket(AF_INET, SOCK_DGRAM, 0). A result below 0 is an error.
-//   2. Make it non-blocking with fcntl: read the flags (F_GETFL), add O_NONBLOCK, write them
-//      back (F_SETFL). Otherwise recvfrom would freeze the whole game until a packet arrives.
-//   3. Fill a sockaddr_in: sin_family, sin_port, sin_addr.s_addr = htonl(INADDR_ANY).
-//   4. bind() it. This fails if another program has the port.
-//   If a later step fails, close the socket. Also decide: what if it's already open?
-//
-// LocalPort:
-//   getsockname() fills in a sockaddr_in. Needed because Open(0) lets the system choose.
-//
-// SendTo:
-//   sendto() with a sockaddr_in made from `to`. Success means it returned exactly `size`.
-//   Refuse anything above kMaxPacket.
-//
-// ReceiveFrom:
-//   recvfrom() with a sockaddr_in to learn who sent it. Set the length argument before the call.
-//   Below 0 with errno EAGAIN/EWOULDBLOCK is the normal "nothing waiting".
-//   Then think about a packet LARGER than `capacity`. By default the system cuts it off and
-//   doesn't tell you. Look up MSG_TRUNC in `man 2 recvfrom`. We want such a packet thrown away.
-//   When you throw one away, look for the next packet instead of returning "nothing": the
-//   caller stops reading when it hears "nothing", and good packets may be queued behind it.
-//
-// Watch out for:
-//   - htons/htonl when filling a sockaddr_in, ntohs/ntohl when reading one. Forgetting is the
-//     classic bug: port 4000 silently becomes port 40975.
-//
-// Test: ./build/uprising/net_tests 2
-// ============================================================================
-
 bool UdpSocket::Open(uint16_t port) {
     Close();
 
