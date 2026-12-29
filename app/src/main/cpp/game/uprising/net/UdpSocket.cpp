@@ -69,8 +69,33 @@ std::string ToString(const Address& a) {
 // ============================================================================
 
 bool UdpSocket::Open(uint16_t port) {
-    (void)port;
-    return false;  // TODO(exercise 2)
+    Close();
+
+    // Tmp file descriptor
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) return false;
+
+    auto fail = [fd](){
+        close(fd);
+        return false;
+    };
+
+    // Set the flag to non blocking
+    int flags = fcntl(fd, F_GETFL);
+    if (flags < 0) return fail();
+    if (fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) return fail();
+
+    // Prepare the address
+    sockaddr_in address{};
+    address.sin_addr.s_addr = htonl(INADDR_ANY); // Listen on WIFI, loopback everything
+    address.sin_family = AF_INET;
+    address.sin_port = htons(port);
+
+    // Bind it
+    if (bind(fd, reinterpret_cast<sockaddr*>(&address), sizeof address) < 0) return fail();
+
+    fd_ = fd;
+    return true;
 }
 
 void UdpSocket::Close() {
@@ -79,17 +104,37 @@ void UdpSocket::Close() {
 }
 
 uint16_t UdpSocket::LocalPort() const {
-    return 0;  // TODO(exercise 2)
+    sockaddr_in address{};
+    socklen_t len = sizeof address;
+    if (getsockname(fd_, reinterpret_cast<sockaddr*>(&address), &len) < 0) return 0;
+    return ntohs(address.sin_port);
 }
 
 bool UdpSocket::SendTo(const Address& to, const uint8_t* data, size_t size) {
-    (void)to, (void)data, (void)size;
-    return false;  // TODO(exercise 2)
+    if (size > kMaxPacket){
+        return false;
+    }
+    sockaddr_in address{};
+    address.sin_port = htons(to.port);
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(to.ip);
+
+    ssize_t sent = sendto(fd_, data, size, 0, reinterpret_cast<sockaddr*>(&address), sizeof address);
+    return sent >= 0 && static_cast<size_t>(sent) == size;
 }
 
 std::optional<size_t> UdpSocket::ReceiveFrom(Address& from, uint8_t* buffer, size_t capacity) {
-    (void)from, (void)buffer, (void)capacity;
-    return std::nullopt;  // TODO(exercise 2)
+    while (true){
+        sockaddr_in address{};
+        socklen_t length = sizeof address;
+        ssize_t got = recvfrom(fd_, buffer, capacity, MSG_TRUNC, reinterpret_cast<sockaddr*>(&address), &length);
+        if (got < 0) break;
+        if (static_cast<size_t>(got) > capacity) continue;
+        from.ip = ntohl(address.sin_addr.s_addr);
+        from.port = ntohs(address.sin_port);
+        return static_cast<size_t>(got);
+    }
+    return std::nullopt;
 }
 
 }  // namespace Net
