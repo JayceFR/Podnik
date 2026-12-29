@@ -6,7 +6,7 @@ Co-op for 2-4 players, in runs of about 15 minutes. Free the map sector by secto
 army's HQ. Hacking a sector's computer takes 20 seconds, leaves the hacker helpless, and turns its
 soldiers to your side.
 
-**Status:** a proposal. Nothing here is final until it's in the decision log.
+**Status:** D1-D5 decided. The packet and connection layers work. Next: moving together.
 
 ## How it fits together
 
@@ -30,7 +30,7 @@ Three rules keep this manageable:
 
 ## Decision log
 
-Write your answer under **Decision**, with a short reason.
+New questions go here before the code that depends on them.
 
 ### D1. Who runs the real game?
 - **Host's phone** (recommended): free, works without internet. The host has no lag and could cheat,
@@ -38,63 +38,69 @@ Write your answer under **Decision**, with a short reason.
 - **Every phone, in lockstep:** very little data, but everyone waits for the slowest phone, and all
   maths must match exactly on every phone.
 
-**Decision:**
+**Decision:** Host's phone.
 
 ### D2. How often does the game tick, and how often do we send?
 - **30 ticks, 20 snapshots a second** (recommended): easy on batteries. Needs interpolation.
 - **60 and 60:** feels sharper, three times the packets.
 
-**Decision:**
+**Decision:** 30 ticks, 20 snapshots a second. 30 doesn't divide by 20, so sends alternate between 1 and
+2 ticks apart. Each snapshot carries its tick number, so interpolation stays even.
 
 ### D3. What does your own phone predict before the host answers?
 - **Only your movement** (recommended): moving feels instant. Hits show after one round trip.
 - **Movement and shots:** shooting feels better too, but sometimes a hit is taken back.
 - **Nothing:** simplest. Everything lags by one round trip.
 
-**Decision:**
+**Decision:** Only your movement.
 
 ### D4. How do all phones get the same map?
 - **Send a seed** (recommended): 4 bytes. The generator needs its own random numbers, because
   `rand()` can differ between devices.
 - **Send the tiles:** always right, but 9 sectors of 64x64 need splitting over several packets.
 
-**Decision:**
+**Decision:** Send a seed.
 
 ### D5. What happens when a player's connection drops?
 - **They go down where they stand, and can rejoin for 60 seconds** (recommended)
 - **They're out of the run**
 
-**Decision:**
+**Decision:** They go down where they stand, and can rejoin for 60 seconds. If they were hacking, the hack
+stops. A drop is noticed after 5 seconds without a packet.
 
 ## Building it
 
-| Step | You write | Provided |
+| Step | What | Status |
 |---|---|---|
-| 1. Packets | `net/` exercises 1-5 | Tests, bad network simulator, demo |
-| 2. Connection | Join, time out, resend important messages | Tests |
-| 3. Moving together | Snapshots, interpolation, prediction | Window, joystick, map |
-| 4. One room | Your choice | Hack, waves, revive, soldiers switching sides |
-| 5. On phones | Finding games on the Wi-Fi | Android permissions and build |
+| 1. Packets | Bytes, socket, header, acks | Done |
+| 2. Connection | Join, drop, rejoin, messages that must arrive | Done |
+| 3. Moving together | Fixed ticks, shared map, snapshots, interpolation, prediction | Next |
+| 4. One room | Hack, waves, revive, soldiers switching sides | |
+| 5. On phones | Finding games on the Wi-Fi, Android permissions | |
 
 After step 4, play it with a friend. If you don't both want another go, change the design before
-adding more. Steps 2 and 3 depend on D1-D5, so their exercises come after those decisions.
+adding more.
 
-## Exercises
+## The networking layer
 
-From the repo root:
+From the top down. The game only uses the first one.
+
+| File | Job |
+|---|---|
+| `net/Connection` | `Host` and `Client`: joining, leaving, sending |
+| `net/Players` | Who is in which slot, and who may come back |
+| `net/Reliable` | Messages that arrive once and in order |
+| `net/Acks` | What arrived, what got lost, the ping |
+| `net/Packet` | Header and sequence numbers |
+| `net/Bytes`, `net/UdpSocket` | Numbers to bytes, bytes to the network |
+
+There's no encryption, which is fine on home Wi-Fi. Look at this again before playing over the
+internet.
 
 ```bash
 cmake -S app/src/main/cpp/game/uprising -B build/uprising
 cmake --build build/uprising
-./build/uprising/net_tests 1
+ctest --test-dir build/uprising --output-on-failure
+./build/uprising/chat_demo host 4000      # and in another terminal:
+./build/uprising/chat_demo join 127.0.0.1:4000 10 50
 ```
-
-| # | File | You learn |
-|---|---|---|
-| 1 | `net/Bytes.cpp` | Byte order, never trusting a length |
-| 2 | `net/UdpSocket.cpp` | The socket system calls |
-| 3 | `net/Packet.cpp` | Numbers that wrap around, checking headers |
-| 4 | `net/Acks.cpp` | Packing 33 acks into 6 bytes |
-| 5 | `net/Acks.cpp` | Round-trip time and spotting losses |
-
-Then run `net_demo` in two terminals (see `tools/NetDemo.cpp`) and add loss and lag.

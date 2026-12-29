@@ -15,6 +15,9 @@ add_library(uprising_net STATIC
     net/UdpSocket.cpp
     net/Packet.cpp
     net/Acks.cpp
+    net/Reliable.cpp
+    net/Players.cpp
+    net/Connection.cpp
 )
 target_include_directories(uprising_net PUBLIC .)
 target_compile_options(uprising_net PUBLIC -Wall -Wextra)
@@ -29,7 +32,14 @@ target_link_libraries(net_tests PRIVATE uprising_net)
 add_executable(net_demo tools/NetDemo.cpp)
 target_link_libraries(net_demo PRIVATE uprising_net)
 
+add_executable(connection_tests tests/ConnectionTests.cpp)
+target_link_libraries(connection_tests PRIVATE uprising_net)
+
+add_executable(chat_demo tools/ChatDemo.cpp)
+target_link_libraries(chat_demo PRIVATE uprising_net)
+
 enable_testing()
+add_test(NAME connection COMMAND connection_tests)
 foreach(n RANGE 1 5)
     add_test(NAME exercise_${n} COMMAND net_tests ${n})
 endforeach()

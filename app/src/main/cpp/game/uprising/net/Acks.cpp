@@ -2,32 +2,37 @@
 
 namespace Net {
 
-// ============================================================================
-// EXERCISE 4: remember what arrived
-//
-// newest_ is the newest sequence so far. Bit n of bits_ says whether newest_ - 1 - n arrived.
-//
-//   got 10, 11, 13  ->  newest_ = 13,  bits_ = ...0110
-//                                                  |||+- 12: missing
-//                                                  ||+-- 11: arrived
-//                                                  |+--- 10: arrived
-//
-// Let d = SequenceDistance(sequence, newest_). There are four cases:
-//   first packet ever  |  d > 0: newer  |  d == 0: duplicate  |  d < 0: older
-//
-// When a newer one arrives, everything shifts by d, and the OLD newest_ needs a bit as well.
-//
-// Watch out for:
-//   - Shifting a uint32_t by 32 or more is undefined behaviour, not zero. After a Wi-Fi dropout,
-//     d can be 500.
-//   - d == 32 exactly: the old newest_ still just fits in the last bit.
-//
-// Test: ./build/uprising/net_tests 4
-// ============================================================================
-
 bool ReceivedHistory::OnReceived(uint16_t sequence) {
-    (void)sequence;
-    return false;  // TODO(exercise 4)
+    if (!any_){
+        any_ = true;
+        newest_ = sequence;
+        return true;
+    }
+
+    int d = SequenceDistance(sequence, newest_);
+
+    if (d == 0 || d < -32) return false;
+
+    if (d > 0){
+        if (d < 32) {
+            bits_ <<= d;
+        } else {
+            bits_ = 0;
+        }
+        if (d <= 32){
+            bits_ |= 1u << (d - 1);
+        }
+        newest_ = sequence;
+        return true;
+    }
+
+    int behind = -d;
+    uint32_t mask = 1u << (behind - 1);
+    if (bits_ & mask) return false;
+
+    bits_ |= mask;
+
+    return true;
 }
 
 // ============================================================================
@@ -54,12 +59,45 @@ bool ReceivedHistory::OnReceived(uint16_t sequence) {
 // ============================================================================
 
 void SentHistory::OnSent(uint16_t sequence, double now) {
-    (void)sequence, (void)now;  // TODO(exercise 5)
+    Sent& slot = sent_[sequence % 256];
+    slot.state = State::Waiting;
+    slot.sequence = sequence;
+    slot.at = now;
 }
 
 std::vector<uint16_t> SentHistory::OnAck(uint16_t ack, uint32_t ackBits, double now) {
-    (void)ack, (void)ackBits, (void)now;
-    return {};  // TODO(exercise 5)
+
+    std::vector<uint16_t> arrived;
+
+    auto markArrived = [&](uint16_t sequence) {
+        Sent& slot = sent_[sequence % 256];
+        if (slot.state != State::Waiting || slot.sequence != sequence) return false;
+        slot.state = State::Arrived;
+        arrived.push_back(sequence);
+        return true;
+    };
+
+    // The newest packet they got. Only this one gives a fair round-trip time.
+    if (markArrived(ack)) {
+        double sample = now - sent_[ack % 256].at;
+        if (rtt_ == 0) rtt_ = sample;
+        else rtt_ += (sample - rtt_) * 0.1;
+    }
+
+    // The 32 before it: bit n is packet ack - 1 - n
+    for (int n = 0; n < 32; n++) {
+        if (ackBits & (1u << n)) markArrived(static_cast<uint16_t>(ack - 1 - n));
+    }
+
+    // Anything still waiting that has dropped off their list can't be acked any more
+    for (Sent& slot : sent_) {
+        if (slot.state == State::Waiting && SequenceDistance(ack, slot.sequence) > 32) {
+            slot.state = State::Lost;
+            lost_++;
+        }
+    }
+
+    return arrived;
 }
 
 }  // namespace Net
