@@ -17,6 +17,7 @@
 
 #include <array>
 #include <memory>
+#include <random>
 #include <vector>
 
 namespace Net {
@@ -77,6 +78,7 @@ private:
     BadNetwork network_{{}};
     Players players_;
     std::array<Link, kMaxPlayers> links_{};
+    uint32_t id_ = std::random_device{}();  // tells games apart when looking for one
 };
 
 struct ClientEvent {

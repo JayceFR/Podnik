@@ -11,7 +11,8 @@ android {
     defaultConfig {
         applicationId = "com.jaycefr.podnik"
         minSdk = 30
-        targetSdk = 37
+        // 37 blocks the local network until the player allows it, which Uprising needs to ask for first
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 

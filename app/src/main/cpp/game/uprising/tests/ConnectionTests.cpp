@@ -1,6 +1,7 @@
 // Real sockets on this computer, but a made-up clock, so a minute passes in no time.
 
 #include "net/Connection.hpp"
+#include "net/Finder.hpp"
 
 #include <cstdio>
 
@@ -194,11 +195,26 @@ static void NobodyHome() {
     CHECK(ended == 1 && c.GetState() == Client::State::Closed);
 }
 
+static void Finding() {
+    World w;
+    w.Add();
+    w.Run(0.5);
+    // The same host at two addresses is still one game
+    Finder finder;
+    CHECK(finder.Open({0x7F000001, 0x7F000002, 0x7F000003}, w.host.Port()));
+    std::vector<FoundGame> games;
+    for (int i = 0; i < 100; i++) games = finder.Update(w.now), w.Run(0.02);
+    CHECK(games.size() == 1 && games[0].players == 2 && games[0].where == w.Where());
+    w.host.Close();
+    for (int i = 0; i < 400; i++) games = finder.Update(w.now += 0.02);
+    CHECK(games.empty());
+}
+
 int main() {
     struct { const char* name; void (*run)(); } tests[] = {
         {"joining, a full game, leaving", Joining}, {"messages on a terrible connection", Reliable},
         {"dropping and coming back", ComingBack},   {"junk from strangers", Strangers},
-        {"nobody answers", NobodyHome},
+        {"nobody answers", NobodyHome},              {"finding games", Finding},
     };
     for (auto& t : tests) {
         const int before = failures;

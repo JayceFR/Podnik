@@ -51,22 +51,16 @@ target_include_directories(podnik PRIVATE
     "${ANDROID_NDK}/sources/android/native_app_glue"
 )
 
-# Uprising's networking layer. Its tests and demo are desktop only: see game/uprising/CMakeLists.txt
-add_library(uprising_net STATIC
-    game/uprising/net/Bytes.cpp
-    game/uprising/net/UdpSocket.cpp
-    game/uprising/net/Packet.cpp
-    game/uprising/net/Acks.cpp
-    game/uprising/net/Reliable.cpp
-    game/uprising/net/Players.cpp
-    game/uprising/net/Connection.cpp
-)
-target_include_directories(uprising_net PUBLIC game/uprising)
-target_compile_features(uprising_net PUBLIC cxx_std_17)
+# Uprising. Its tests and tools are desktop only: see game/uprising/CMakeLists.txt
+include(game/uprising/sources.cmake)
+add_library(uprising_lib STATIC ${UPRISING_NET_SOURCES} ${UPRISING_GAME_SOURCES} ${UPRISING_VIEW_SOURCES})
+target_include_directories(uprising_lib PUBLIC game/uprising)
+target_compile_features(uprising_lib PUBLIC cxx_std_17)
+target_link_libraries(uprising_lib PUBLIC raylib)
 
 # 6. Link required libraries
 target_link_libraries(podnik
-    uprising_net
+    uprising_lib
     raylib
     android
     log

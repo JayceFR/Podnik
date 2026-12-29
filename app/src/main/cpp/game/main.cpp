@@ -1,11 +1,11 @@
 #include "raylib.h"
-#include "heist/Heist.hpp"
+#include "uprising/view/App.hpp"
 
 extern "C" {
     int GameMain();
 }
 
-typedef enum { MODE_NONE, MODE_SURVIVAL, MODE_HEIST } GameMode;
+typedef enum { MODE_NONE, MODE_SURVIVAL, MODE_UPRISING } GameMode;
 
 /**
  * A simple launcher to select the game mode at runtime.
@@ -26,13 +26,13 @@ GameMode ShowLauncher() {
         Rectangle survivalBtn = { 100, 150, 600, 100 };
         bool hoverS = CheckCollisionPointRec(mouse, survivalBtn);
 
-        // Heist Button
-        Rectangle heistBtn = { 100, 280, 600, 100 };
-        bool hoverH = CheckCollisionPointRec(mouse, heistBtn);
+        // Uprising Button
+        Rectangle uprisingBtn = { 100, 280, 600, 100 };
+        bool hoverH = CheckCollisionPointRec(mouse, uprisingBtn);
 
         if (pressed) {
             if (hoverS) selected = MODE_SURVIVAL;
-            if (hoverH) selected = MODE_HEIST;
+            if (hoverH) selected = MODE_UPRISING;
         }
 
         BeginDrawing();
@@ -46,10 +46,10 @@ GameMode ShowLauncher() {
             DrawRectangleLinesEx(survivalBtn, 3, hoverS ? (Color){ 0, 255, 0, 255 } : (Color){ 0, 200, 0, 255 });
             DrawText("SURVIVAL MODE (2D)", 230, 185, 30, WHITE);
 
-            // Draw Heist
-            DrawRectangleRec(heistBtn, hoverH ? (Color){ 150, 40, 120, 255 } : (Color){ 100, 30, 80, 255 });
-            DrawRectangleLinesEx(heistBtn, 3, hoverH ? (Color){ 255, 0, 255, 255 } : (Color){ 200, 0, 200, 255 });
-            DrawText("HEIST MODE (2.5D CPP)", 215, 315, 30, WHITE);
+            // Draw Uprising
+            DrawRectangleRec(uprisingBtn, hoverH ? (Color){ 150, 40, 120, 255 } : (Color){ 100, 30, 80, 255 });
+            DrawRectangleLinesEx(uprisingBtn, 3, hoverH ? (Color){ 255, 0, 255, 255 } : (Color){ 200, 0, 200, 255 });
+            DrawText("UPRISING (MULTIPLAYER)", 205, 315, 30, WHITE);
 
             DrawText("Build: 2026.09.03-V3", 10, 420, 15, DARKGRAY);
         EndDrawing();
@@ -71,8 +71,8 @@ int main() {
 
     if (mode == MODE_SURVIVAL) {
         return GameMain();
-    } else if (mode == MODE_HEIST) {
-        return Heist::HeistMain();
+    } else if (mode == MODE_UPRISING) {
+        Uprising::Run("");
     }
 
     CloseWindow();

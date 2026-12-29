@@ -6,7 +6,7 @@ Co-op for 2-4 players, in runs of about 15 minutes. Free the map sector by secto
 army's HQ. Hacking a sector's computer takes 20 seconds, leaves the hacker helpless, and turns its
 soldiers to your side.
 
-**Status:** D1-D5 decided. The packet and connection layers work. Next: moving together.
+**Status:** up to 4 players can walk around the same map. Next: one room that's fun.
 
 ## How it fits together
 
@@ -68,18 +68,32 @@ New questions go here before the code that depends on them.
 **Decision:** They go down where they stand, and can rejoin for 60 seconds. If they were hacking, the hack
 stops. A drop is noticed after 5 seconds without a packet.
 
+### D6. What does the camera show?
+- **Your own part of the map:** everyone can go their own way.
+- **Everyone on one screen:** always together, but nobody can defend another sector.
+
+**Decision:** Your own part of the map.
+
 ## Building it
 
 | Step | What | Status |
 |---|---|---|
 | 1. Packets | Bytes, socket, header, acks | Done |
 | 2. Connection | Join, drop, rejoin, messages that must arrive | Done |
-| 3. Moving together | Fixed ticks, shared map, snapshots, interpolation, prediction | Next |
-| 4. One room | Hack, waves, revive, soldiers switching sides | |
-| 5. On phones | Finding games on the Wi-Fi, Android permissions | |
+| 3. Moving together | Fixed ticks, shared map, snapshots, interpolation, prediction | Done |
+| 4. One room | Hack, waves, revive, soldiers switching sides | Next |
+| 5. On phones | Menu, touch joystick, finding games on the Wi-Fi | Built, not tried on a phone yet |
 
 After step 4, play it with a friend. If you don't both want another go, change the design before
 adding more.
+
+## The game
+
+| Folder | Job |
+|---|---|
+| `sim/` | The rules: map and movement. Whole numbers only, so every phone gets the same result |
+| `game/` | `HostGame` runs the rules, `ClientGame` hides the lag, `Protocol` is what they send |
+| `view/` | Menus, joystick and drawing, with survival's art |
 
 ## The networking layer
 
@@ -88,6 +102,7 @@ From the top down. The game only uses the first one.
 | File | Job |
 |---|---|
 | `net/Connection` | `Host` and `Client`: joining, leaving, sending |
+| `net/Finder` | Finding games on the same Wi-Fi |
 | `net/Players` | Who is in which slot, and who may come back |
 | `net/Reliable` | Messages that arrive once and in order |
 | `net/Acks` | What arrived, what got lost, the ping |
@@ -101,6 +116,9 @@ internet.
 cmake -S app/src/main/cpp/game/uprising -B build/uprising
 cmake --build build/uprising
 ctest --test-dir build/uprising --output-on-failure
-./build/uprising/chat_demo host 4000      # and in another terminal:
-./build/uprising/chat_demo join 127.0.0.1:4000 10 50
+./build/uprising/uprising host 4000      # and in another terminal:
+./build/uprising/uprising join 127.0.0.1:4000 10 50
 ```
+
+On Android the app targets SDK 36. From 37 on, Android blocks the local network until the player
+allows it, so ask for `ACCESS_LOCAL_NETWORK` in the app before raising it.
